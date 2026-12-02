@@ -1,0 +1,320 @@
+/* Hoja de estilos CSS - RentaMobiliario */
+/* Paleta: #71624d café · #c49780 terracota · #a5a78f salvia · #d8c4b7 beige */
+
+:root {
+    --cafe: #71624d;
+    --terra: #c49780;
+    --salvia: #a5a78f;
+    --beige: #d8c4b7;
+    --bg: #f8f4ef;
+    --card: #fffdfb;
+    --line: #e6dbd2;
+    --text: #3a3126;
+    --muted: #857a6b;
+    --r: 14px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    font-weight: normal;
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--text);
+}
+
+/* Barra superior */
+
+header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    padding: 14px 28px;
+    background: var(--cafe);
+    color: #fff;
+}
+
+header b {
+    margin-right: auto;
+    font-size: 16px;
+    color: #fff;
+}
+
+header a {
+    color: var(--beige);
+    text-decoration: none;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-weight: 500;
+    transition: 0.15s;
+}
+
+header a:hover {
+    background: #ffffff1f;
+    color: #fff;
+}
+
+header span {
+    color: var(--beige);
+    font-size: 13px;
+    margin: 0 8px 0 12px;
+}
+
+main {
+    max-width: 1040px;
+    margin: 32px auto;
+    padding: 0 20px;
+}
+
+h2 {
+    font-size: 26px;
+    margin: 0 0 20px;
+    color: var(--cafe);
+}
+
+p {
+    margin: 0 0 14px;
+}
+
+small {
+    color: var(--muted);
+}
+
+/* Tarjetas */
+
+.card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    padding: 20px;
+    margin-bottom: 16px;
+}
+
+.g {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    margin-bottom: 16px;
+}
+
+.g .card {
+    margin: 0;
+    transition: 0.2s;
+}
+
+.g .card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 28px #71624d26;
+    border-color: var(--terra);
+}
+
+.g .card p {
+    margin: 12px 0 0;
+}
+
+.g .card img {
+    margin-bottom: 12px;
+}
+
+/* Formularios */
+
+.f {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    align-items: end;
+}
+
+label {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+}
+
+input,
+select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--beige);
+    border-radius: 10px;
+    font: inherit;
+    color: var(--text);
+    background: #fff;
+    transition: 0.15s;
+}
+
+input:focus,
+select:focus {
+    outline: none;
+    border-color: var(--terra);
+    box-shadow: 0 0 0 3px #c4978040;
+}
+
+input[type=file] {
+    padding: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+/* Botón "Seleccionar archivo" */
+
+input[type=file]::file-selector-button {
+    background: var(--beige);
+    color: #5c4f3d;
+    border: 0;
+    padding: 8px 14px;
+    margin-right: 12px;
+    border-radius: 8px;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: 0.15s;
+}
+
+input[type=file]::file-selector-button:hover {
+    background: var(--terra);
+    color: #fff;
+}
+
+form.in {
+    display: inline;
+}
+
+/* Botones */
+
+button,
+.btn {
+    display: inline-block;
+    background: var(--cafe);
+    color: #fff;
+    border: 0;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    transition: 0.15s;
+}
+
+button:hover,
+.btn:hover {
+    background: #5c4f3d;
+    transform: translateY(-1px);
+}
+
+.rojo {
+    background: #f1ddd3;
+    color: #9a4a32;
+}
+
+.rojo:hover {
+    background: #ecd0c2;
+}
+
+table button,
+table .btn {
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+/* Tablas */
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+td,
+th {
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+}
+
+tr:last-child td {
+    border-bottom: 0;
+}
+
+/* Etiquetas de estado y avisos */
+
+.tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--beige);
+    color: #5c4f3d;
+}
+
+.ok {
+    background: #dfe2d3;
+    color: #4a5236;
+}
+
+.low {
+    background: #f3e3d3;
+    color: #8a5a2b;
+}
+
+.no {
+    background: #f1d5cb;
+    color: #9a3d28;
+}
+
+.msg {
+    background: #f3e9e1;
+    border: 1px solid var(--beige);
+    color: var(--cafe);
+    padding: 12px 16px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+}
+
+/* Pantallas pequeñas e impresión */
+
+@media (max-width: 600px) {
+    header {
+        padding: 12px 16px;
+    }
+
+    main {
+        margin: 20px auto;
+    }
+}
+
+@media print {
+    header,
+    .np {
+        display: none;
+    }
+
+    body {
+        background: #fff;
+    }
+
+    .card {
+        border: 0;
+    }
+}
