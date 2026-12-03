@@ -36,6 +36,26 @@ const DISP = "SELECT p.*,
     ), 0) AS disp
     FROM productos p";
 
+// Token CSRF para proteger operaciones que modifican información.
+function csrf_token() {
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+
+function csrf_field() {
+    return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">';
+}
+
+function csrf_check() {
+    $sent = $_POST['csrf'] ?? '';
+    if (!$sent || !hash_equals(csrf_token(), $sent)) {
+        http_response_code(419);
+        exit('La sesión del formulario expiró o la solicitud no es válida. Regresa e inténtalo de nuevo.');
+    }
+}
+
 // Ejecuta una consulta con parámetros y devuelve el resultado
 function q($sql, $a = []) {
     global $pdo;
