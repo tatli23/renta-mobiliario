@@ -9,18 +9,31 @@ $productos = q(DISP . ' ORDER BY nombre')->fetchAll();
 
 top('Catálogo');
 ?>
-<h2>Catálogo de mobiliario</h2>
+<section class="catalog-intro">
+    <div>
+        <span class="eyebrow">RENTA DE MOBILIARIO</span>
+        <h2>Encuentra lo que necesitas para tu evento</h2>
+        <p>Explora nuestro catálogo y descubre las opciones disponibles para hacer especial tu celebración.</p>
+    </div>
+    <div class="intro-decoration" aria-hidden="true">✦</div>
+</section>
 
-<div class="card">
-    <input id="buscar" placeholder="Buscar producto o categoría…">
+<div class="card search-panel">
+    <label for="buscar">¿Qué estás buscando?</label>
+    <input id="buscar" placeholder="Buscar por nombre o categoría…">
+</div>
+
+<div class="catalog-heading">
+    <div>
+        <h3>Nuestro mobiliario</h3>
+        <small><?= count($productos) ?> productos en el catálogo</small>
+    </div>
 </div>
 
 <div class="g">
     <?php foreach ($productos as $p): ?>
         <?php
-        // Estado visual según la cantidad disponible
         $d = (int)$p['disp'];
-
         if ($d <= 0) {
             $estado = 'Agotado';
             $clase = 'no';
@@ -32,20 +45,28 @@ top('Catálogo');
             $clase = 'ok';
         }
         ?>
-        <div class="card" data-t="<?= e(strtolower($p['nombre'] . ' ' . $p['categoria'])) ?>">
-            <?php if ($p['foto']): ?>
-                <img src="fotos/<?= e($p['foto']) ?>" style="width:100%;height:110px;object-fit:cover;border-radius:6px">
-            <?php endif ?>
-
-            <b><?= e($p['nombre']) ?></b><br>
-            <small><?= e($p['categoria']) ?> · <?= m($p['precio']) ?></small>
-
-            <p>
-                <b><?= $d ?></b> disponibles
-                <span class="tag <?= $clase ?>"><?= $estado ?></span>
-            </p>
-        </div>
+        <article class="card product-card" data-t="<?= e(strtolower($p['nombre'] . ' ' . $p['categoria'])) ?>">
+            <div class="product-media">
+                <?php if (!empty($p['foto'])): ?>
+                    <img src="fotos/<?= e($p['foto']) ?>" alt="<?= e($p['nombre']) ?>">
+                <?php else: ?>
+                    <div class="product-placeholder" aria-label="Imagen pendiente">
+                        🪑
+                        <span>Imagen próximamente</span>
+                    </div>
+                <?php endif ?>
+            </div>
+            <div class="product-info">
+                <b><?= e($p['nombre']) ?></b>
+                <span class="meta"><?= e($p['categoria']) ?> · <?= m($p['precio']) ?></span>
+                <p>
+                    <strong><?= $d ?></strong>
+                    <span>disponibles</span>
+                    <span class="tag <?= $clase ?>"><?= $estado ?></span>
+                </p>
+            </div>
+        </article>
     <?php endforeach ?>
 </div>
 <?php
-bottom();
+bottom();    
