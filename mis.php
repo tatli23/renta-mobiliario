@@ -4,18 +4,25 @@ require 'inc.php';
 // Solo el cliente ve sus solicitudes
 need('cliente');
 
-// HU-09: cancelar una solicitud antes de la entrega
-if (isset($_POST['cancelar'])) {
-    $r = q(
-        'SELECT * FROM rentas WHERE id = ? AND cliente_id = ?',
-        [$_POST['cancelar'], $_SESSION['uid']]
-    )->fetch();
+// HU-09: cancelar de forma atómica únicamente una solicitud propia aún no entregada.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cancelar'])) {
+    csrf_check();
+    $idCancelar = filter_var($_POST['cancelar'], FILTER_VALIDATE_INT);
 
-    if ($r && $r['estado'] == 'Solicitado') {
-        q("UPDATE rentas SET estado = 'Cancelada' WHERE id = ?", [$r['id']]);
-        flash('Solicitud cancelada. Las cantidades vuelven a estar disponibles.');
+    if ($idCancelar && $idCancelar > 0) {
+        $actualizada = q(
+            "UPDATE rentas SET estado = 'Cancelada'
+             WHERE id = ? AND cliente_id = ? AND estado = 'Solicitado'",
+            [$idCancelar, $_SESSION['uid']]
+        )->rowCount();
+
+        if ($actualizada) {
+            flash('Solicitud cancelada. Sus artículos vuelven a estar disponibles en el inventario.');
+        } else {
+            flash('No se pudo cancelar: la solicitud no existe, no te pertenece o ya cambió de estado.');
+        }
     } else {
-        flash('Esta solicitud ya no se puede cancelar.');
+        flash('Identificador de solicitud no válido.');
     }
 
     header('Location: mis.php');
@@ -53,6 +60,7 @@ top('Mis solicitudes');
         <p>
             <?php if ($r['estado'] == 'Solicitado'): ?>
                 <form method="post" class="in" data-confirm="¿Cancelar la solicitud?">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="cancelar" value="<?= $r['id'] ?>">
                     <button class="rojo">Cancelar solicitud</button>
                 </form>
