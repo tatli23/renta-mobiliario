@@ -4,58 +4,104 @@ require 'inc.php';
 // Solo el cliente puede crear solicitudes
 need('cliente');
 
-// Productos con su disponibilidad actual
+// Productos para mostrar el inventario disponible.
 $prods = q(DISP . ' ORDER BY nombre')->fetchAll();
 
-// HU-05: procesar la solicitud
+// HU-05 / HU-12: crear la solicitud dentro de una transacción.
+// Los productos se bloquean en orden ascendente para evitar que dos clientes
+// aparten simultáneamente las mismas unidades.
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $its = [];
-    $ok = true;
+    csrf_check();
 
-    // Revisar la cantidad pedida de cada producto
-    foreach ($prods as $p) {
-        $cant = (int)($_POST['q' . $p['id']] ?? 0);
+    $fecha = trim($_POST['fecha'] ?? '');
+    $tipo = trim($_POST['tipo'] ?? '');
+    $lugar = trim($_POST['lugar'] ?? '');
+    $telefono = trim($_POST['telefono'] ?? '');
+    $cantidades = [];
+    $error = '';
 
-        // No se puede pedir más de lo disponible
-        if ($cant > $p['disp']) {
-            flash('Solo hay ' . $p['disp'] . ' disponibles de ' . $p['nombre'] . '.');
-            $ok = false;
-            break;
-        }
+    if (!$fecha || !$tipo || !$lugar || !$telefono) {
+        $error = 'Completa todos los datos del evento.';
+    } elseif (!preg_match('/^[0-9+()\- ]{7,20}$/', $telefono)) {
+        $error = 'Ingresa un teléfono válido (7 a 20 caracteres).';
+    } elseif ($fecha < date('Y-m-d')) {
+        $error = 'La fecha del evento no puede estar en el pasado.';
+    }
 
-        if ($cant > 0) {
-            $its[] = [$p, $cant];
+    foreach ($_POST as $key => $value) {
+        if (preg_match('/^q([0-9]+)$/', $key, $m)) {
+            $n = filter_var($value, FILTER_VALIDATE_INT);
+            if ($n === false || $n < 0) {
+                $error = 'Las cantidades deben ser números enteros iguales o mayores que cero.';
+                break;
+            }
+            $cantidades[(int)$m[1]] = $n;
         }
     }
 
-    // Validar los datos del evento y que haya al menos un producto
-    if ($ok && (!$its || !$_POST['fecha'] || !trim($_POST['lugar']) || !trim($_POST['telefono']))) {
-        flash('Completa los datos del evento y selecciona al menos un producto.');
-        $ok = false;
+    if (!$error && !array_filter($cantidades)) {
+        $error = 'Selecciona al menos un producto.';
     }
 
-    if ($ok) {
-        // Registrar la renta con estado Solicitado
-        q(
-            "INSERT INTO rentas (cliente_id, fecha, tipo, lugar, telefono, estado)
-            VALUES (?, ?, ?, ?, ?, 'Solicitado')",
-            [$_SESSION['uid'], $_POST['fecha'], $_POST['tipo'], $_POST['lugar'], $_POST['telefono']]
-        );
+    if (!$error) {
+        try {
+            $pdo->beginTransaction();
 
-        $rid = $pdo->lastInsertId();
+            // Bloqueo de filas de inventario. Todos los procesos de solicitud
+            // adquieren los bloqueos en el mismo orden para reducir deadlocks.
+            $locked = q('SELECT id, nombre, cantidad, precio FROM productos ORDER BY id FOR UPDATE')->fetchAll();
+            $byId = [];
+            foreach ($locked as $product) $byId[(int)$product['id']] = $product;
 
-        // Guardar los productos de la renta
-        foreach ($its as [$p, $cant]) {
+            $itemsSolicitud = [];
+            foreach ($cantidades as $productId => $cantidad) {
+                if ($cantidad === 0) continue;
+                if (!isset($byId[$productId])) {
+                    throw new RuntimeException('Uno de los productos seleccionados ya no existe.');
+                }
+
+                $reservado = (int)q(
+                    "SELECT COALESCE(SUM(i.cantidad), 0)
+                     FROM renta_items i
+                     JOIN rentas r ON r.id = i.renta_id
+                     WHERE i.producto_id = ?
+                       AND r.estado IN ('Solicitado','Entregado','Pagado')",
+                    [$productId]
+                )->fetchColumn();
+                $disponible = (int)$byId[$productId]['cantidad'] - $reservado;
+
+                if ($cantidad > $disponible) {
+                    throw new RuntimeException('Solo hay ' . max(0, $disponible) . ' unidades disponibles de ' . $byId[$productId]['nombre'] . '. Actualiza la página e inténtalo de nuevo.');
+                }
+                $itemsSolicitud[] = [$byId[$productId], $cantidad];
+            }
+
+            if (!$itemsSolicitud) throw new RuntimeException('Selecciona al menos un producto.');
+
             q(
-                'INSERT INTO renta_items (renta_id, producto_id, nombre, precio, cantidad)
-                VALUES (?, ?, ?, ?, ?)',
-                [$rid, $p['id'], $p['nombre'], $p['precio'], $cant]
+                "INSERT INTO rentas (cliente_id, fecha, tipo, lugar, telefono, estado)
+                 VALUES (?, ?, ?, ?, ?, 'Solicitado')",
+                [$_SESSION['uid'], $fecha, $tipo, $lugar, $telefono]
             );
-        }
+            $rid = (int)$pdo->lastInsertId();
 
-        flash('Solicitud #' . $rid . ' registrada con estado Solicitado.');
-        header('Location: mis.php');
-        exit;
+            foreach ($itemsSolicitud as [$product, $cantidad]) {
+                q(
+                    'INSERT INTO renta_items (renta_id, producto_id, nombre, precio, cantidad) VALUES (?, ?, ?, ?, ?)',
+                    [$rid, $product['id'], $product['nombre'], $product['precio'], $cantidad]
+                );
+            }
+
+            $pdo->commit();
+            flash('Solicitud #' . $rid . ' registrada correctamente con estado Solicitado.');
+            header('Location: mis.php');
+            exit;
+        } catch (Throwable $ex) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            flash($ex instanceof RuntimeException ? $ex->getMessage() : 'No fue posible registrar la solicitud. Inténtalo nuevamente.');
+        }
+    } else {
+        flash($error);
     }
 }
 
@@ -64,6 +110,7 @@ top('Nueva solicitud');
 <h2>Nueva solicitud de renta</h2>
 
 <form method="post">
+    <?= csrf_field() ?>
     <div class="card f">
         <label>Fecha del evento
             <input type="date" name="fecha" required>
