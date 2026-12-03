@@ -20,19 +20,47 @@ if (!$r) {
     exit('Renta no encontrada');
 }
 
-// HU-07, HU-08 y HU-10: confirmar, cambiar estado o registrar devolución
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    if (isset($_POST['pago']) && $r['estado'] == 'Solicitado') {
-        // Confirmar la renta y registrar la forma de pago
-        q('UPDATE rentas SET pago = ?, confirmada = 1 WHERE id = ?', [$_POST['pago'], $id]);
-        flash('Renta confirmada y forma de pago registrada.');
-    } elseif (isset($_POST['estado']) && in_array($_POST['estado'], NEXT[$r['estado']])) {
-        // Solo se permiten los cambios de estado definidos en el flujo
-        if ($_POST['estado'] == 'Entregado' && !$r['confirmada']) {
+// HU-07, HU-08 y HU-10: validar cada operación y aplicar cambios condicionales.
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+
+    if (isset($_POST['pago'])) {
+        $pago = $_POST['pago'];
+        $formasPermitidas = ['Efectivo', 'Transferencia', 'Tarjeta'];
+
+        if ($r['estado'] !== 'Solicitado') {
+            flash('La forma de pago solo puede confirmarse mientras la renta está solicitada.');
+        } elseif (!in_array($pago, $formasPermitidas, true)) {
+            flash('Selecciona una forma de pago válida.');
+        } else {
+            $n = q(
+                "UPDATE rentas SET pago = ?, confirmada = 1 WHERE id = ? AND estado = 'Solicitado'",
+                [$pago, $id]
+            )->rowCount();
+            flash($n ? 'Renta confirmada y forma de pago registrada.' : 'La renta cambió de estado; actualiza la página.');
+        }
+    } elseif (isset($_POST['estado'])) {
+        $nuevoEstado = $_POST['estado'];
+        $permitidos = NEXT[$r['estado']] ?? [];
+
+        if (!in_array($nuevoEstado, $permitidos, true)) {
+            flash('Ese cambio de estado no está permitido.');
+        } elseif ($nuevoEstado === 'Entregado' && !$r['confirmada']) {
             flash('Primero confirma la renta y su forma de pago.');
         } else {
-            q('UPDATE rentas SET estado = ? WHERE id = ?', [$_POST['estado'], $id]);
-            flash('Estado actualizado a ' . $_POST['estado'] . '.');
+            if ($nuevoEstado === 'Devuelto') {
+                $n = q(
+                    "UPDATE rentas SET estado = 'Devuelto', fecha_devolucion = NOW()
+                     WHERE id = ? AND estado = ? AND fecha_devolucion IS NULL",
+                    [$id, $r['estado']]
+                )->rowCount();
+            } else {
+                $n = q(
+                    'UPDATE rentas SET estado = ? WHERE id = ? AND estado = ?',
+                    [$nuevoEstado, $id, $r['estado']]
+                )->rowCount();
+            }
+            flash($n ? ($nuevoEstado === 'Devuelto' ? 'Devolución registrada. Las unidades vuelven a estar disponibles.' : 'Estado actualizado a ' . $nuevoEstado . '.') : 'La renta ya fue modificada por otro usuario. Actualiza la página.');
         }
     }
 
@@ -47,8 +75,13 @@ top('Renta #' . $id);
 <div class="card">
     <b>Datos del cliente</b>
     <p>
-        <?= e($r['cliente']) ?> · <?= e($r['correo']) ?> · Tel. <?= e($r['telefono']) ?><br>
-        Evento: <?= e($r['tipo']) ?> el <?= e($r['fecha']) ?> · Lugar: <?= e($r['lugar']) ?>
+        <strong>Cliente:</strong> <?= e($r['cliente']) ?><br>
+        <strong>Correo:</strong> <?= e($r['correo']) ?><br>
+        <strong>Teléfono de contacto:</strong> <?= e($r['telefono']) ?><br>
+        <strong>Tipo de evento:</strong> <?= e($r['tipo']) ?><br>
+        <strong>Fecha del evento:</strong> <?= e($r['fecha']) ?><br>
+        <strong>Lugar:</strong> <?= e($r['lugar']) ?>
+        <?php if (!empty($r['fecha_devolucion'])): ?><br><strong>Devolución registrada:</strong> <?= e($r['fecha_devolucion']) ?><?php endif ?>
     </p>
 </div>
 
@@ -75,6 +108,7 @@ top('Renta #' . $id);
 <div class="card f">
     <?php if ($r['estado'] == 'Solicitado'): ?>
         <form method="post">
+            <?= csrf_field() ?>
             <label>Forma de pago
                 <select name="pago">
                     <?php foreach (['Efectivo', 'Transferencia', 'Tarjeta'] as $x): ?>
@@ -90,7 +124,8 @@ top('Renta #' . $id);
     <?php endif ?>
 
     <?php foreach (NEXT[$r['estado']] as $s): ?>
-        <form method="post">
+        <form method="post" <?= $s == 'Devuelto' ? 'data-confirm="¿Confirmas que el mobiliario de esta renta fue devuelto? Esta acción no se puede repetir."' : '' ?>>
+            <?= csrf_field() ?>
             <input type="hidden" name="estado" value="<?= $s ?>">
             <button class="<?= $s == 'Cancelada' ? 'rojo' : '' ?>">
                 <?= $s == 'Devuelto' ? 'Registrar devolución' : 'Marcar como ' . $s ?>
